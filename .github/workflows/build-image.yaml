@@ -59,6 +59,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: |
             ghcr.io/stavejobs/stave:sha-${{ github.sha }}
+            ghcr.io/stavejobs/stave:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.description=HTTP Server
