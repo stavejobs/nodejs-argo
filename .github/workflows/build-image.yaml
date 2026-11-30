@@ -1,0 +1,67 @@
+name: Build and Push Docker Image (stave)
+
+on:
+  push:
+    branches: [ stave ]
+    paths:
+      - '.github/workflows/build-image.yaml'
+      - 'Dockerfile'
+      - 'index.js'
+      - 'index.html'
+      - 'package.json'
+  pull_request:
+    branches: [ stave ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Obfuscate index.js
+        run: |
+          npx --yes javascript-obfuscator@4.1.1 index.js \
+            --output index.obf.js \
+            --compact true \
+            --string-array true \
+            --string-array-encoding base64 \
+            --self-defending true
+          mv index.obf.js index.js
+          node --check index.js
+          ls -l index.js
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ secrets.GHCR_USERNAME || github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/eooce/stave:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=HTTP Server
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
